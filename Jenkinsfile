@@ -84,18 +84,31 @@ pipeline {
             }
         }
 
-        stage('Smoke Test') {
-            when {
-                branch 'main'
-            }
+       
+stage('Smoke Test') {
+    when {
+        branch 'main'
+    }
 
-            steps {
-                sh '''
-                    sleep 5
-                    curl -f http://127.0.0.1:8081/api/health
-                '''
-            }
-        }
+    steps {
+        sh '''
+            for i in $(seq 1 30); do
+                if curl -fsS http://127.0.0.1:8081/api/health; then
+                    echo "APPLICATION HEALTH CHECK PASSED"
+                    exit 0
+                fi
+
+                echo "Waiting for application startup... Attempt $i"
+                sleep 2
+            done
+
+            echo "APPLICATION FAILED TO START"
+            cat /opt/cicd-demo/spring/app.log
+            exit 1
+        '''
+    }
+}
+
     }
 
     post {
