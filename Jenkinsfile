@@ -1,3 +1,4 @@
+
 pipeline {
 
     agent any
@@ -11,6 +12,7 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+                sh 'chmod +x mvnw'
             }
         }
 
@@ -21,7 +23,6 @@ pipeline {
         }
 
         stage('Tests') {
-
             steps {
                 sh './mvnw -B test'
             }
@@ -34,29 +35,24 @@ pipeline {
         }
 
         stage('Package') {
-
             steps {
                 sh './mvnw -B -DskipTests package'
-
                 archiveArtifacts 'target/*.jar'
             }
         }
 
         stage('Deploy') {
-
             when {
-                branch 'master'
+                branch 'main'
             }
 
             steps {
-
                 sh '''
                     set -e
 
                     DEPLOY_ROOT=/opt/cicd-demo/spring
                     RELEASE_DIR="$DEPLOY_ROOT/releases/$BUILD_NUMBER"
 
-                    rm -rf "$RELEASE_DIR"
                     mkdir -p "$RELEASE_DIR"
 
                     JAR_FILE=$(find target \
@@ -65,16 +61,13 @@ pipeline {
                         -name '*.jar' \
                         | head -1)
 
-                    cp "$JAR_FILE" \
-                       "$RELEASE_DIR/app.jar"
+                    cp "$JAR_FILE" "$RELEASE_DIR/app.jar"
 
                     if [ -f "$DEPLOY_ROOT/app.pid" ]; then
-
                         OLD_PID=$(cat "$DEPLOY_ROOT/app.pid" || true)
 
                         if [ -n "$OLD_PID" ] && \
                            kill -0 "$OLD_PID" 2>/dev/null; then
-
                             kill "$OLD_PID" || true
                             sleep 3
                         fi
@@ -92,24 +85,20 @@ pipeline {
         }
 
         stage('Smoke Test') {
-
             when {
-                branch 'master'
+                branch 'main'
             }
 
             steps {
-
                 sh '''
                     sleep 5
-                    curl -f \
-                    http://127.0.0.1:8081/api/health
+                    curl -f http://127.0.0.1:8081/api/health
                 '''
             }
         }
     }
 
     post {
-
         success {
             echo 'SPRING PIPELINE SUCCESSFUL'
         }
